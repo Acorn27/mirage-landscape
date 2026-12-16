@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mirage-landscape"
+version = "0.1.1"
+description = "Generate landscape images from the command line using a fine-tuned DDPM and Real-ESRGAN"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+    # torch is intentionally unpinned beyond the minimum so that users who
+    # pre-install a CUDA/ROCm/MPS build don't get it overwritten.
+    "torch>=2.0",
+    "diffusers>=0.27",
+    "accelerate",
+    "safetensors",
+    "Pillow>=10.0",
+    "numpy>=1.24",
+    "click>=8.0",
+]
+
+[project.scripts]
+mirage = "mirage.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mirage"]
+
+[tool.uv]
+package = true
