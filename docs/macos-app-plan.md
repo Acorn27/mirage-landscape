@@ -90,8 +90,37 @@ swift run -c release mirage-kit --models ../../build/coreml -o /tmp/w.png
 - **Speed (M5 Max)**: 4K in 1.6 s (denoise 1.16 s, 2× ESRGAN 0.37 s, resize 0.06 s), PNG
   save 0.3 s. Models load in 2.1 s the first time (compiling), then 0.18 s. The first run at a new
   canvas shape takes about 2 s extra while the GPU compiles for it, so the app should warm up its displays' shapes at launch.
-- Builds with the Command Line Tools alone; the Phase 3 app target needs full Xcode
-  (or a hand-assembled `.app` bundle from SwiftPM).
+- Builds with the Command Line Tools alone (`swift test`); the app needs Xcode selected
+  (`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`).
+
+## Menu-bar app (Phase 3 — done)
+
+`macos/Mirage.xcodeproj` (hand-written; Xcode 16+ synchronized `Mirage/` folder, local
+`MirageKit` package). Menu-bar only (`LSUIElement`), not sandboxed, hardened runtime,
+ad-hoc signed for now.
+
+```
+cd macos && xcodebuild -project Mirage.xcodeproj -scheme Mirage -configuration Release \
+  -derivedDataPath ../build/xcode build
+../build/xcode/Build/Products/Release/Mirage.app/Contents/MacOS/Mirage --self-test
+open ../build/xcode/Build/Products/Release/Mirage.app
+```
+
+| File | Role |
+|---|---|
+| `MirageApp.swift` | `MenuBarExtra` (menu style) + `Settings` scene; `AppDelegate` owns the model |
+| `AppModel.swift` | loads models, warms up display canvases, `generateNow()`, `--self-test` |
+| `Display.swift` | each `NSScreen`'s native panel resolution (largest `CGDisplayMode`) |
+| `WallpaperStore.swift` | `~/Library/Application Support/Mirage/Wallpapers`, unique names, prune to last N |
+| `MenuContent.swift` | status · New Wallpaper ⌘N · Show in Finder · Copy Seed · Settings… · Quit |
+| `SettingsView.swift` | quality (10/20/30 steps), same image on all displays, HEIC/PNG, keep N, launch at login |
+| `Scripts/embed-models.sh` | build phase: `coremlcompiler` → `Resources/Models/*.mlmodelc` (app 220 MB) |
+
+- One image per distinct display resolution; same seed across displays by default.
+- `--self-test` generates for every connected display without touching the wallpaper and
+  prints timings (1920×1080: 2.0 s after a 5 s load + warm-up).
+- Known limits: `setDesktopImageURL` only changes the **current Space**; launch at login
+  may refuse under ad-hoc signing (needs a real Developer ID, Phase 5).
 
 ## Features
 
@@ -115,7 +144,7 @@ swift run -c release mirage-kit --models ../../build/coreml -o /tmp/w.png
 | 0 | Quality fixes in Python | ✅ aspect-matched canvas, 2× ESRGAN, cover crop, MPS fp32 |
 | 1 | Core ML conversion | ✅ `tools/convert_coreml.py` + `tools/parity_coreml.py`; all shapes > 36 dB |
 | 2 | `MirageKit` | ✅ `macos/MirageKit`; 4K in 1.6 s; 13 tests incl. PyTorch parity |
-| 3 | Menu-bar MVP | Generate now sets wallpaper on all displays; Preferences window |
+| 3 | Menu-bar MVP | ✅ `macos/Mirage.xcodeproj`; generates per display, Settings, launch at login |
 | 4 | Rotation + gallery | Scheduler, queue, history, favourites, quality gate |
 | 5 | Ship | Signing, notarization, DMG, Sparkle updates, README |
 

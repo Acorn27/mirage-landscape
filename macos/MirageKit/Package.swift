@@ -9,7 +9,12 @@ let package = Package(
         .executable(name: "mirage-kit", targets: ["MirageCLI"]),
     ],
     targets: [
-        .target(name: "MirageKit"),
+        .target(
+            name: "MirageKit",
+            // Pixel loops (tiling, conversion) are ~50x slower unoptimised; keep
+            // Debug app builds usable.
+            swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]
+        ),
         .executableTarget(name: "MirageCLI", dependencies: ["MirageKit"]),
         .testTarget(
             name: "MirageKitTests",

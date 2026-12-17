@@ -30,3 +30,4 @@ wallpapers/
 .build/
 .swiftpm/
 *.mlmodelc/
+xcuserdata/

@@ -31,6 +31,10 @@ uv run --group convert python -m tools.parity_coreml --bench   # ~13 min; must e
 uv run --group convert python -m tools.export_fixtures
 cd macos/MirageKit && swift test -c release
 
+# macOS menu-bar app (needs build/coreml; Xcode selected via xcode-select)
+cd macos && xcodebuild -project Mirage.xcodeproj -scheme Mirage -configuration Release -derivedDataPath ../build/xcode build
+build/xcode/Build/Products/Release/Mirage.app/Contents/MacOS/Mirage --self-test   # generates, never sets wallpaper
+
 # Standard pip install
 pip install .
 mirage --help
@@ -48,6 +52,7 @@ ESRGAN weights (~5 MB each) download on first run to `~/.cache/mirage/weights/` 
 | `mirage/_weights.py` | Weight download/cache to `~/.cache/mirage/weights/` |
 | `mirage/_device.py` | Auto-selects CUDA → MPS → CPU |
 | `macos/MirageKit/` | Swift port of the pipeline on Core ML (`WallpaperGenerator`), plus `mirage-kit` CLI |
+| `macos/Mirage/` | SwiftUI menu-bar app (`Mirage.xcodeproj`, synchronized folder — new files are picked up automatically) |
 | `tools/` | Core ML conversion + parity checks; `coreml_common.py` holds the shape/tile contract shared with the Swift app |
 
 ## Device behaviour
