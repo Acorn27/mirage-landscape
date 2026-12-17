@@ -19,4 +19,4 @@ def parse_device(name: str) -> torch.device:
 
 
 def inference_dtype(device: torch.device) -> torch.dtype:
-    return torch.float16 if device.type in ("cuda", "mps") else torch.float32
+    return torch.float16 if device.type == "cuda" else torch.float32

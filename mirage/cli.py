@@ -11,7 +11,7 @@ from ._device import best_device, parse_device
 @click.option("--steps", default=20, show_default=True,
               help="Denoising steps (fewer = faster, lower quality).")
 @click.option("--no-upscale", is_flag=True,
-              help="Skip Real-ESRGAN — saves time, outputs 256×256.")
+              help="Skip Real-ESRGAN — fast preview at diffusion resolution (256px short side).")
 @click.option("--resolution", default="3840x2160", show_default=True, metavar="WxH",
               help="Output resolution.")
 @click.option("--seed", default=None, type=int,

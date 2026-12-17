@@ -35,3 +35,8 @@ packages = ["mirage"]
 
 [tool.uv]
 package = true
+
+[dependency-groups]
+convert = [
+    "coremltools>=9.0",
+]

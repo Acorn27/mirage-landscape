@@ -5,9 +5,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 `mirage-landscape` is a pip-installable CLI that generates 4K AI landscape images using:
-1. **DDPM** (`crab27/ddpm-landscape`) with DPMSolverMultistep scheduler → 256×256 PIL image
-2. **Real-ESRGAN 4×** (SRVGGNetCompact, DNI-blended weights) → 1024×1024
-3. **Lanczos resize** → target resolution (default 3840×2160)
+1. **DDPM** (`crab27/ddpm-landscape`) with DPMSolverMultistep scheduler, sampled on a canvas matching the target aspect (short side 256, long side a multiple of 32, max 3:1) — see `canvas_size()`
+2. **Real-ESRGAN 4×** (SRVGGNetCompact, DNI-blended weights), plus a second 4× pass when the target is still larger
+3. **Centre-crop + Lanczos** to the exact target resolution (default 3840×2160) — see `cover_resize()`
+
+A native macOS menu-bar app (SwiftUI + Core ML) is planned on top of this pipeline: see `docs/macos-app-plan.md`. The Python pipeline is the reference the Core ML port is checked against.
 
 `basicsr`, `realesrgan`, and `opencv` are intentionally absent — `SRVGGNetCompact` is inlined in `_upscaler.py` and Pillow handles all image I/O.
 
@@ -21,22 +23,32 @@ uv run mirage --no-upscale           # fast 256×256 output, skip ESRGAN
 uv run mirage --steps 10 --seed 42  # faster, reproducible
 uv run mirage --resolution 1920x1080
 
+# Core ML conversion for the macOS app (output in build/coreml/, gitignored)
+uv run --group convert python -m tools.convert_coreml
+uv run --group convert python -m tools.parity_coreml --bench   # ~13 min; must exit 0
+
+# Swift package for the macOS app (needs build/coreml + build/fixtures for parity tests)
+uv run --group convert python -m tools.export_fixtures
+cd macos/MirageKit && swift test -c release
+
 # Standard pip install
 pip install .
 mirage --help
 ```
 
-ESRGAN weights (~32 MB each) download on first run to `~/.cache/mirage/weights/` and are cached for all future runs.
+ESRGAN weights (~5 MB each) download on first run to `~/.cache/mirage/weights/` and are cached for all future runs.
 
 ## Package layout
 
 | File | Role |
 |---|---|
 | `mirage/cli.py` | `click` CLI entry point (`mirage` command) |
-| `mirage/pipeline.py` | `generate()` — orchestrates DDPM → upscale → resize → save |
+| `mirage/pipeline.py` | `generate()` — custom DDPM sampling loop → upscale → cover-resize → save |
 | `mirage/_upscaler.py` | `SRVGGNetCompact` definition + tiled `upscale()` |
 | `mirage/_weights.py` | Weight download/cache to `~/.cache/mirage/weights/` |
 | `mirage/_device.py` | Auto-selects CUDA → MPS → CPU |
+| `macos/MirageKit/` | Swift port of the pipeline on Core ML (`WallpaperGenerator`), plus `mirage-kit` CLI |
+| `tools/` | Core ML conversion + parity checks; `coreml_common.py` holds the shape/tile contract shared with the Swift app |
 
 ## Device behaviour
 

@@ -25,3 +25,8 @@ build/
 .vscode/
 
 wallpapers/
+
+# Swift
+.build/
+.swiftpm/
+*.mlmodelc/
