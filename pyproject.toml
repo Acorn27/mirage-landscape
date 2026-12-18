@@ -39,4 +39,13 @@ package = true
 [dependency-groups]
 convert = [
     "coremltools>=9.0",
+    "scikit-learn>=1.7.2",
+]
+training = [
+    "clean-fid>=0.1.35",
+    "lpips>=0.1.4",
+    "peft>=0.21.3",
+    "pyarrow>=25.0.1",
+    "pyobjc-framework-vision>=12.2.2 ; sys_platform == 'darwin'",
+    "transformers>=5.20.2",
 ]

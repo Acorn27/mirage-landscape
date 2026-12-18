@@ -1,5 +1,7 @@
 # Mirage for macOS — plan
 
+> **Paused after Phase 3** while the image model is replaced by a fine-tuned SANA-600M: see [model-plan.md](model-plan.md).
+
 A native menu-bar app that generates AI landscape wallpapers on-device and rotates them.
 
 ## Architecture (decided)

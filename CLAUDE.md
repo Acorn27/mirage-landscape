@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 2. **Real-ESRGAN 4×** (SRVGGNetCompact, DNI-blended weights), plus a second 4× pass when the target is still larger
 3. **Centre-crop + Lanczos** to the exact target resolution (default 3840×2160) — see `cover_resize()`
 
-A native macOS menu-bar app (SwiftUI + Core ML) is planned on top of this pipeline: see `docs/macos-app-plan.md`. The Python pipeline is the reference the Core ML port is checked against.
+A native macOS menu-bar app (SwiftUI + Core ML) is built on top of this pipeline: see `docs/macos-app-plan.md`. The image model is being replaced by a fine-tuned SANA-600M: see `docs/model-plan.md`. The Python pipeline is the reference the Core ML port is checked against.
 
 `basicsr`, `realesrgan`, and `opencv` are intentionally absent — `SRVGGNetCompact` is inlined in `_upscaler.py` and Pillow handles all image I/O.
 
