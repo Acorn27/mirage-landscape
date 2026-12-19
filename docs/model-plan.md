@@ -283,6 +283,7 @@ All of it is rerunnable with `training/data/run_m1.sh` (each step is incremental
 | M2 | **Fine-tune** | Pilot run, then main run; best checkpoint beats both baselines on FID, aesthetic and A/B; no memorisation hits |
 | M3 | **Guidance-free** | Guidance distilled (or guidance 1 shown good enough); unconditional embedding packaged; optional mood embeddings |
 | M4 | **Core ML and MirageKit** | SANA transformer (enumerated bucket shapes) + DC-AE decoder + one ESRGAN 4× pass → 4K. Flow-matching scheduler in Swift; parity ≥ 35 dB; palettised; ≤ 3 s for 4K on M5 Max |
+| M2b | **Morph prototype** (for app morph transitions, see `docs/macos-app-plan.md`) | After M2, on the chosen checkpoint: 48-frame slerp morph between two seeds (plus one with mood-embedding lerp), guidance 1, saved as MP4; check smoothness and where it jumps. No GPU use while M2 trains |
 | M5 | *Optional:* few-step | Only if M4 misses the speed target: distil the fine-tuned model, or try fine-tuning **SANA-Sprint 0.6B** (Apache-2.0, 1–4 steps) |
 
 Then Phase 4 of `docs/macos-app-plan.md` resumes, with a mood picker added.

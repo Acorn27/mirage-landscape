@@ -48,4 +48,5 @@ training = [
     "pyarrow>=25.0.1",
     "pyobjc-framework-vision>=12.2.2 ; sys_platform == 'darwin'",
     "transformers>=5.20.2",
+    "wandb>=0.32.0",
 ]

@@ -57,6 +57,20 @@ def sync(dev: torch.device) -> None:
 
 # --- data ---------------------------------------------------------------------------------
 
+def footprint_gb() -> float | None:
+    """Process phys_footprint (what Activity Monitor shows; includes swapped/compressed pages)."""
+    import ctypes, os, sys
+    if sys.platform != "darwin":
+        return None
+    buf = (ctypes.c_uint64 * 32)()
+    if ctypes.CDLL("libproc.dylib").proc_pid_rusage(os.getpid(), 2, buf) != 0:  # RUSAGE_INFO_V2
+        return None
+    return buf[9] / 2**30  # uuid (2 words), then user, system, idle, intr, pageins, wired, resident, footprint
+
+
+CAP_LEN = 16  # longest precomputed caption is 13 tokens
+
+
 class Captions:
     def __init__(self) -> None:
         d = torch.load(LHQ / "captions.pt")
@@ -66,7 +80,9 @@ class Captions:
 
     def batch(self, caps: list[str], dev: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
         embs = [self.emb[c] for c in caps]
-        n = max(e.shape[0] for e in embs)
+        # Fixed length: on MPS every new tensor shape compiles and caches new graphs (outside
+        # driver_allocated_memory), so varying caption lengths x buckets grew the process to 37 GB.
+        n = max(CAP_LEN, max(e.shape[0] for e in embs))
         x = torch.zeros(len(embs), n, embs[0].shape[1], dtype=torch.float32)
         m = torch.zeros(len(embs), n)
         for i, e in enumerate(embs):
@@ -82,7 +98,9 @@ def caption(tags: list[str]) -> str:
 class Latents:
     """Per-bucket shuffled batches over the latents encoded so far."""
 
-    def __init__(self, token_budget: int, p_empty: float, p_default: float, seed: int) -> None:
+    def __init__(self, token_budget: int, p_empty: float, p_default: float, seed: int,
+                 run_len: int = 16) -> None:
+        self.run_len = run_len
         self.tags = {r["idx"]: r["tags"] for r in map(json.loads, (LHQ / "selection.jsonl").open())}
         self.token_budget, self.p_empty, self.p_default = token_budget, p_empty, p_default
         self.rng = random.Random(seed)
@@ -106,8 +124,12 @@ class Latents:
                 idxs = idxs[:]
                 self.rng.shuffle(idxs)
                 bs = self.batch_size(b)
-                plan += [(b, idxs[i:i + bs]) for i in range(0, len(idxs) - bs + 1, bs)]
+                batches = [(b, idxs[i:i + bs]) for i in range(0, len(idxs) - bs + 1, bs)]
+                plan += [batches[i:i + self.run_len] for i in range(0, len(batches), self.run_len)]
+            # Shuffle runs of same-bucket batches, not single batches: MPS caches buffers per
+            # shape, and a new bucket every step grew the process past 34 GB within 50 steps.
             self.rng.shuffle(plan)
+            plan = [x for run in plan for x in run]
             n_img = sum(len(v) for v in buckets.values())
             print(f"epoch {self.epoch}: {n_img} images, {len(buckets)} buckets, {len(plan)} batches",
                   flush=True)
@@ -241,6 +263,8 @@ def main() -> None:
     ap.add_argument("--log-every", type=int, default=20)
     ap.add_argument("--empty-cache-every", type=int, default=50,
                     help="MPS: free cached buffers; one shape per bucket otherwise piles up")
+    ap.add_argument("--max-footprint-gb", type=float, default=26.0,
+                    help="save and stop instead of swapping (36 GB Mac)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume", action="store_true")
     a = ap.parse_args()
@@ -275,8 +299,12 @@ def main() -> None:
     data = iter(ds)
     log = (out / "log.jsonl").open("a")
     t0, seen, losses = time.perf_counter(), 0, []
+    prev_bucket = None
     while step < a.steps:
         bucket, (x0, cap_list) = next(data)
+        if dev.type == "mps" and bucket != prev_bucket:
+            torch.mps.empty_cache()  # free the previous bucket's buffers before this shape allocates
+        prev_bucket = bucket
         x0 = x0.to(dev)
         enc, mask = caps.batch(cap_list, dev)
         n = x0.shape[0]
@@ -299,12 +327,16 @@ def main() -> None:
             raise SystemExit(f"non-finite loss at step {step}")
         if dev.type == "mps" and step % a.empty_cache_every == 0:
             torch.mps.empty_cache()
+        if step % 10 == 0 and (fp := footprint_gb()) and fp > a.max_footprint_gb:
+            save(model, opt, step, out)
+            raise SystemExit(f"step {step}: process footprint {fp:.1f} GB > {a.max_footprint_gb} GB: saved and stopped")
         if step % a.log_every == 0:
             sync(dev)
             dt = time.perf_counter() - t0
             rec = {"step": step, "loss": float(np.mean(losses)), "grad_norm": float(gn),
                    "lr": sched.get_last_lr()[0], "img_per_s": seen / dt, "epoch": ds.epoch,
-                   "mem_gb": torch.mps.driver_allocated_memory() / 2**30 if dev.type == "mps" else None}
+                   "mem_gb": torch.mps.driver_allocated_memory() / 2**30 if dev.type == "mps" else None,
+                   "footprint_gb": footprint_gb()}
             log.write(json.dumps(rec) + "\n")
             log.flush()
             print(" ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}" for k, v in rec.items()),

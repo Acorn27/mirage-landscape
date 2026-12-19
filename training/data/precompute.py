@@ -80,8 +80,8 @@ def latents(limit: int | None) -> None:
             z = (vae.encode(x).latent * sf).half().cpu().numpy()
             np.save(out / f"{r['idx']:07d}.npy", z)
             index.write(json.dumps({"idx": r["idx"], "bucket": [w, h]}) + "\n")
+            index.flush()  # an interrupted run must not lose index lines for saved latents
             if k % 200 == 0:
-                index.flush()
                 print(f"latents {k + 1}/{len(todo)}  {(time.perf_counter() - t0) / (k + 1):.2f}s/img",
                       flush=True)
 

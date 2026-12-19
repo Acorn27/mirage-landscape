@@ -138,6 +138,32 @@ open ../build/xcode/Build/Products/Release/Mirage.app
   location, disk cap.
 - **Polish**: app icon, first-run onboarding ("everything runs on this Mac"),
   notifications, light/dark.
+- **Morph transitions** (planned, after Phase 5; needs the SANA model): instead of a hard
+  switch, the wallpaper morphs from the current landscape into the next one. See below.
+
+### Morph transitions (planned)
+
+The SANA sampler is deterministic (noise → image), so interpolating between the starting
+noise of image A and image B, and sampling each in-between point, gives a real morph (hills
+rise into mountains, light shifts), not a crossfade. The mood embedding can be interpolated
+at the same time.
+
+- **Frames**: noise is interpolated with slerp (keeps the noise norm; plain lerp gives washed-out
+  middle frames); embeddings with lerp. Every frame is a full generation, so a 10 s transition
+  is too many generations to sample all of them. Plan: 12–24 true keyframes, denser where
+  consecutive keyframes differ most (LPIPS between neighbours), then in-between frames from a
+  frame-interpolation model (RIFE or similar, on Core ML).
+- **Pre-rendered**: while the current wallpaper is shown, the next transition is rendered at
+  background QoS (AC power or battery threshold, like the queue), upscaled, and encoded to a
+  short HEVC clip. Playback is free; nothing is generated at switch time.
+- **Display**: macOS has no public animated-wallpaper API, and calling `setDesktopImageURL` per
+  frame is slow and flickers. A borderless, click-through window per screen at desktop level
+  (below icons) plays the clip with `AVPlayer`; at the end the last frame is set as the real
+  wallpaper and the window is hidden. Respect Low Power Mode and "Reduce motion" (fall back to
+  a hard switch).
+- **Settings**: transitions on/off, duration (5–30 s), mood drift on/off.
+- **Prototype first** (Python, after M2): a 48-frame slerp morph between two seeds from the
+  final checkpoint, saved as MP4, to judge smoothness before any Swift work.
 
 ## Phases
 
@@ -149,6 +175,7 @@ open ../build/xcode/Build/Products/Release/Mirage.app
 | 3 | Menu-bar MVP | ✅ `macos/Mirage.xcodeproj`; generates per display, Settings, launch at login |
 | 4 | Rotation + gallery | Scheduler, queue, history, favourites, quality gate |
 | 5 | Ship | Signing, notarization, DMG, Sparkle updates, README |
+| 6 | Morph transitions | Pre-rendered keyframe morph + in-betweens, desktop-level player window, settings; prototype approved first |
 
 ## Risks / open questions
 
@@ -156,3 +183,7 @@ open ../build/xcode/Build/Products/Release/Mirage.app
 - Core ML with flexible input shapes (`RangeDim`/`EnumeratedShapes`) — may need one
   model per canvas shape; enumerate common aspects (16:9, 16:10, 3:2, 21:9, portrait).
 - Bundle models in the app (~150 MB fp16) vs download on first run.
+- Morph transitions: noise interpolation can jump abruptly between keyframes with few sampling
+  steps (needs denser keyframes there); rendering cost per transition (keyframes × generation
+  time) must be measured on Core ML; a desktop-level window must behave with Spaces, Mission
+  Control, multiple displays and full-screen apps.

@@ -79,10 +79,14 @@ def make_ref(n: int, seed: int) -> None:
 
 
 def prep(name: str, d: Path) -> Path:
-    """Square 256 crops of a sample folder, cached under build/eval-data/prep/NAME."""
-    out = PREP_DIR / name
+    """Square 256 crops of a sample folder, cached under build/eval-data/prep/NAME-COUNT.
+
+    The count is part of the key so a 200-image subset never reuses a 2000-image cache.
+    """
+    imgs = list_images(d)
+    out = PREP_DIR / f"{name}-{len(imgs)}"
     out.mkdir(parents=True, exist_ok=True)
-    for p in list_images(d):
+    for p in imgs:
         q = out / (p.stem + ".png")
         if not q.exists():
             square(Image.open(p)).save(q)
